@@ -42,7 +42,7 @@ jobs:
         with:
           node-version-file: fork/.node-version
           package-manager-cache: false
-      - name: Prepare the fork's candidate
+      - name: Check release sources and prepare the fork's candidate
         if: hashFiles('fork/site/updates.json') != ''
         working-directory: fork
         env:

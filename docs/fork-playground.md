@@ -42,6 +42,9 @@ footer belong to Field Notes. [Example profile and recipe](../examples/fork-site
 | `site/deploys/<id>.json` | Complete recipe for a listed ID. This takes precedence over the upstream recipe with that ID. |
 | `site/assets/` | Brand images, favicon and assets referenced by the theme. |
 | `site/theme.css` | Optional final stylesheet for the Playground interface. The Joomla site inside the frame uses its own template. |
+| `site/updates.json` | Opt into [stable extension updates and fork sync](#maintain-an-extension-demo). |
+| `site/packages/<sha256>.zip` | Archived installers from successful validations. Keep their original bytes. |
+| `site/acceptance.json` | Visible content to check in Joomla before and after Reset. |
 
 To add your extension, edit the example recipe's `configuration.extensions`
 to contain your released installer package URL and SHA-256 digest. Set
@@ -193,6 +196,124 @@ set the top-level `publicUrl` to the actual base URL, including any project
 subpath. For a custom Pages domain, also configure it in the fork's Pages
 settings and point its DNS at GitHub Pages. Other static hosts can serve the
 generated `dist/` directory using the [hosting instructions](../README.md#hosting-and-github-pages).
+
+## Maintain an extension demo
+
+Bring the shared workflows into the fork once by syncing the default branch
+with `joomengine/playground:main`. Keep local changes in `site/`. Choose
+`PLAYGROUND_FORK_PAGES=true` for automatic publication. The following two
+files opt a demo into additional checks and updates. Existing sites without
+these files keep their previous publication behavior.
+
+### Choose the update sources
+
+For a Joomla 6 Kunena demo, the first entry of
+`site/deploys/kunena.json` installs Kunena 7.1.2. Its URL and SHA-256 stay
+in the recipe. A second, local installer adds sample content. This
+`site/updates.json` checks for upgrades to Kunena only.
+
+```json
+{
+  "schemaVersion": 1,
+  "sync": true,
+  "extensions": [
+    {
+      "deploy": "kunena",
+      "index": 0,
+      "source": {
+        "type": "github",
+        "repository": "Kunena/Kunena-Forum",
+        "asset": "pkg_kunena_v*.zip",
+        "version": "7.1.2"
+      }
+    }
+  ]
+}
+```
+
+Each entry selects a local recipe by ID and a zero-based position in
+`configuration.extensions`. Use a prebuilt recipe and record the installed
+stable version. Keep indexes aligned when reordering installers. The updater
+does not change variant-specific lists. Each source uses a numeric version
+with two to four parts and one of the following types.
+
+| Type | Additional source settings | Selection |
+| --- | --- | --- |
+| `github` | `repository` and `asset` with at most one wildcard | Latest stable release with one matching ZIP and GitHub SHA-256. For installable source trees use `"archive": true` in place of `asset`. |
+| `joomla` | `url` of a Joomla updates XML document and `element` | Newest matching stable full ZIP for `joomla` (default `6`). Downloads use the feed origin unless `downloadOrigin` names a trusted alternative. |
+| `manifest` | Optional `element` | Read a single HTTPS extension update server from the archived package's root XML, then apply the Joomla feed rules. |
+| `download` | HTTPS `url` and exact `element`, such as `com_hikashop` | Read the version and component or package identity from the ZIP's root XML. Changed bytes alone never qualify as an upgrade. |
+
+Use only public installers you may redistribute. Keep tokens and private
+download links out of these files. Installer archives must fit the 95 MiB
+limit. The manifest reader requires a single root extension manifest. For
+an ambiguous ZIP or an unsupported feed, leave the pin in place and choose
+a verified source before enabling upgrades.
+
+### Test the actual demo
+
+With immediate startup, Site navigation and toolbar Reset enabled, set
+`configuration.initialPath` to an administrator URL with a component
+`option`. Pick identifying text visible in each view. For example, save
+the following as `site/acceptance.json`.
+
+```json
+{ "admin": "Kunena Forum: Dashboard", "site": "Welcome Mat" }
+```
+
+Chromium opens the configured component, switches to Site, confirms Reset
+and checks the administrator again with a fresh site. Matching ignores case
+and repeated whitespace. These checks run in a disposable browser. They
+never reset a visitor's saved site. The existing selector and credit checks
+also run for sites without an acceptance file.
+
+### Archive, validate and publish
+
+1. Run **Refresh fork extensions**. An automatic fork also checks daily at
+   03:23 UTC and when its update or acceptance configuration changes. The
+   first run archives the pinned versions before considering any upgrades.
+   Matching ZIPs in `site/installer/` are reused. A changed vendor download
+   can be recovered from the previous site's `assets/packages/` when the
+   configured `publicUrl` still serves the exact digest.
+2. The first successful archive commit stores the other installers in
+   `site/packages/`, named by SHA-256. Future builds verify those files
+   locally. The original vendor URL remains in the recipe for provenance.
+   The official engine and its own build dependencies still require network
+   access. Only packages selected by the recipe enter the fork build cache.
+3. Subsequent checks propose newer stable versions in a disposable checkout.
+   The runner verifies publisher hashes where provided, prepares and restores
+   the Joomla snapshot, checks the public output and exercises the demo.
+   A branch preview can produce a patch for inspection but cannot promote it.
+   A temporary source timeout or retryable HTTP error produces a warning
+   and retains that extension's verified archive until the next check.
+   Invalid metadata, a bad checksum or a failed demo test blocks promotion.
+4. Only the default branch can promote a passing patch. A separate job checks
+   the patch digest, file paths and ZIP contents, then pushes only if the base
+   is still current and requests **Publish fork playground**. Allow the built-in
+   token Contents and Actions write access for this job. A failed candidate
+   leaves the previous pins and published site intact. To roll back a later
+   upgrade, revert its update commit, update the source selection if needed
+   and run the publishing workflow. Earlier ZIPs remain in Git.
+
+For a local preview, run `node scripts/fork-packages.mjs prepare` in a clean
+fork checkout with Node, Git and Info-ZIP installed. Inspect the resulting
+files before committing. To fill the engine's verified download cache, run
+`node scripts/fork-packages.mjs seed` from its root with
+`PLAYGROUND_SITE_DIR` set to the absolute path of the fork's `site/`.
+
+### Keep the source branch current
+
+**Sync fork with Playground** checks upstream every four hours at minute 17
+when `sync` is true in an automatic fork. The variable `PLAYGROUND_FORK_SYNC`
+overrides the file. Set it to `true` to opt in independently or `false` to
+disable scheduled merges. Manual dispatch explicitly requests a sync.
+The merge must preserve the complete `site/` tree and match upstream everywhere
+else. A conflict, local change outside that directory or concurrent push
+stops the update. Review the difference and sync manually in that case.
+Ordinary changes use the built-in token. For changes under `.github/workflows/`,
+provide a repository-scoped `PLAYGROUND_SYNC_TOKEN` secret with Contents and
+Workflows write access or perform that sync manually. The next publishing
+check picks up the updated commit.
 
 ## File names, precedence and deployment recipes
 

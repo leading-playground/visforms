@@ -159,6 +159,23 @@ test('an archived manifest supplies its own feed and a new ZIP must match the fe
   assert.deepEqual((await readJSON(config)).extensions[0].source, { type: 'manifest', version });
 });
 
+test('only transient source outages retain a verified archive with a warning', async t => {
+  const { site, current, archive, assertBaseline } = await fixture(t, rolling);
+  const warnings = [];
+  const warn = message => warnings.push(message);
+  const timeout = async () => { throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }); };
+  await assert.rejects(preparePackages(site, { fetcher: timeout, warn }), /No verified copy/);
+  await writeFile(archive(current), current);
+  for (const fetcher of [timeout, async () => new Response('', { status: 503 })]) {
+    assert.equal(await preparePackages(site, { fetcher, warn }), 'unchanged');
+    await assertBaseline();
+  }
+  await assert.rejects(preparePackages(site, { fetcher: async () => new Response('', { status: 404 }), warn }), /HTTP 404/);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /UND_ERR_CONNECT_TIMEOUT.*Retaining verified 1.0.0/);
+  assert.match(warnings[1], /503.*Retaining verified 1.0.0/);
+});
+
 test('reject credentials in a rolling download URL before making any request', async t => {
   const { site, current, archive, assertBaseline } = await fixture(t, { ...rolling, url: 'https://user:password@vendor.example.org/shop.zip' });
   await writeFile(archive(current), current);
