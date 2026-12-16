@@ -1,0 +1,20 @@
+name: Request verified engine build
+on:
+  push:
+    branches: ['preview/verified-fork-maintenance']
+    paths: ['.github/workflows/request-engine-build.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'leading-playground/visforms' && github.event.before == '685c95a2c207d909be00b0f2d5ddb8dcb1a28583' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Request the existing Pages workflow on the synced commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/leading-playground/visforms/git/ref/heads/main --jq .object.sha)" = "896f860a8a0dad01bb4f248e78ffb31e59b6535f"
+          gh workflow run fork-pages.yml --repo leading-playground/visforms --ref main
