@@ -1,0 +1,51 @@
+/* Workshop sign-up, scoped to Visforms in the bundled Cassiopeia template. */
+body.com_visforms {
+  --ink: #221b42;
+  --violet: #4830b1;
+  background: #f1f3fb;
+  color: var(--ink);
+}
+.com_visforms .container-header {
+  background: radial-gradient(ellipse at top left, #4f38a4, transparent 60%), #211a43;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: none;
+  padding: clamp(2rem,6vw,5rem) 0 5rem;
+}
+.com_visforms .container-header::after {
+  content: "";
+  position: absolute;
+  top: -4rem;
+  right: max(4%, calc(50% - 30rem));
+  width: 17rem;
+  aspect-ratio: 1;
+  border: 2.4rem solid #66ead4;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.7rem #7459d1, 0 0 0 3.4rem #947af0;
+  z-index: -1;
+}
+.com_visforms .container-header .grid-child,
+.com_visforms .site-grid {display: block; max-width: 47rem; margin: auto; padding: 0 1.25rem}
+.com_visforms .navbar-brand { margin: 0; white-space: normal; }
+.com_visforms .brand-logo {text-decoration: none; font-size: clamp(1.7rem,5.6vw,3.3rem); font-weight: 750; letter-spacing: -.045em}
+.com_visforms .site-description {color: #b7fbf4; font-size: 1.1rem; font-weight: 550}
+.com_visforms :is(.container-sidebar-right,.mod-breadcrumbs__wrapper) {display: none}
+.com_visforms .container-component {
+  position: relative;
+  margin: -3rem 0 3rem; z-index: 12;
+  padding: clamp(1.35rem,4vw,3.1rem);
+  border-radius: 1.1rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem #221b4214;
+}
+.com_visforms .category-desc h2 { font-size: clamp(1.6rem,4vw,2.1rem); letter-spacing: -.035em; color: var(--ink) }
+.com_visforms .category-desc p { color: #52516d; line-height: 1.6; margin: .7rem 0 1.8rem; }
+.com_visforms .visfield-container .form-group > * { width: 100%; flex: auto; }
+.com_visforms .visfield-container label { font-weight: 650; margin-bottom: .4rem; }
+.com_visforms .form-control { min-height: 3rem; border: 1px solid #b8b9ce; border-radius: .5rem; background-color:#fafbff }
+.com_visforms .form-control:focus { outline: 2px solid var(--violet); outline-offset: 2px; }
+.com_visforms .btn-primary { background: var(--violet); color: white; border: none; font-weight: 650; padding: .85rem 3rem; border-radius: .55rem; }
+.com_visforms .btn-primary:hover { background: var(--ink); }
+@media(max-width: 60rem) {
+  .com_visforms .container-header::after { right:-10rem; opacity: .34; }
+}

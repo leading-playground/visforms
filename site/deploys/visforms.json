@@ -12,8 +12,8 @@
     "template": {
       "element": "cassiopeia",
       "params": {
-        "siteTitle": "Visforms Base",
-        "siteDescription": "Workshop registration demo"
+        "siteTitle": "Form Lab",
+        "siteDescription": "Visforms Base · Joomla workshops"
       }
     },
     "menus": [
@@ -33,6 +33,10 @@
       {
         "url": "https://vi-solutions.de/en/joomla-extension-downloads/joomla-form-extension-visforms/visforms-base-6/vfbase_j6.0.0_6.2.4.zip?format=zip",
         "sha256": "b09342b8fd2d8a26293bd3b784b5a66b51da5f7f94520b80d0b44cf809ec5b71"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/leading-playground/visforms/main/site/installer/formlab-1.0.0.zip",
+        "sha256": "89635abb46621f6208c3abd01cf0195913f1db46c040a9dd9bb720d7ee6c2109"
       }
     ],
     "overlays": [
@@ -47,8 +51,8 @@
           "published": 1,
           "access": 1,
           "language": "*",
-          "description": "<p>Try the registration form with sample details. No email will be sent and the demo will not store your entry.</p>",
-          "textresult": "<p>Thank you! Your sample registration is complete.</p>",
+          "description": "<h2>Build your first Joomla form</h2><p>Register for a hands-on workshop with a sample name and email. This demo discards your entry and sends no email.</p>",
+          "textresult": "<h2>Thank you!</h2><p>Your sample registration is complete.</p><p>Choose Admin to try editing the workshop form.</p>",
           "saveresult": 0,
           "emailreceipt": 0,
           "emailresult": 0,

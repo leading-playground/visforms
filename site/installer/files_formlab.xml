@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="file" method="upgrade">
+  <name>Form Lab • workshop theme</name>
+  <version>1.0.0</version>
+  <license>GNU General Public License version 2 or later</license>
+  <description>The public workshop signup page in a new Playground site.</description>
+  <fileset>
+    <files target="media/templates/site/cassiopeia/css">
+      <filename>user.css</filename>
+    </files>
+  </fileset>
+</extension>

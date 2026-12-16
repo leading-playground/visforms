@@ -31,3 +31,7 @@ To reuse this example, [fork Playground](https://github.com/joomengine/playgroun
 The four-hour check picks up a newly published Playground engine. The demo's installer versions stay pinned. To update an extension, verify the latest stable Joomla 6 package, replace the URL and SHA-256 together, and test the administrator and public pages with the compatibility plugin off. Existing local data stays in the browser until you confirm a reset.
 
 [How to customise the site folder](https://github.com/joomengine/playground/blob/main/docs/fork-playground.md)
+
+## Style the registration page
+
+The optional second ZIP is a Joomla file extension. It puts [user.css](installer/user.css) in the fresh site's Cassiopeia CSS folder. The form, fields and confirmation come from the [deployment recipe](deploys/visforms.json). To keep the stock template, omit this second ZIP. No PHP is needed for this example. To change the design, edit the CSS, run `bash site/installer/build.sh` and use the printed checksum in the recipe.
