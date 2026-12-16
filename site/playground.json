@@ -44,7 +44,9 @@
     "phpSettings": false
   },
   "defaults": {
-    "phpVersion": "8.4"
+    "phpVersion": "8.4",
+    "immediate": true,
+    "toolbarReset": true
   },
   "publicUrl": "https://visforms.leading.name/"
 }
