@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "id": "visforms",
+  "title": "Visforms Base",
+  "joomla": [
+    "6"
+  ],
+  "prebuild": true,
+  "configuration": {
+    "siteName": "Visforms Base demo",
+    "initialPath": "/administrator/index.php?option=com_visforms&view=viscpanel",
+    "template": {
+      "element": "cassiopeia",
+      "params": {
+        "siteTitle": "Visforms Base",
+        "siteDescription": "Workshop registration demo"
+      }
+    },
+    "menus": [
+      {
+        "key": "signup",
+        "title": "Workshop signup",
+        "alias": "home",
+        "component": "com_visforms",
+        "view": "visforms",
+        "home": true,
+        "query": {
+          "id": 1
+        }
+      }
+    ],
+    "extensions": [
+      {
+        "url": "https://vi-solutions.de/en/joomla-extension-downloads/joomla-form-extension-visforms/visforms-base-6/vfbase_j6.0.0_6.2.4.zip?format=zip",
+        "sha256": "b09342b8fd2d8a26293bd3b784b5a66b51da5f7f94520b80d0b44cf809ec5b71"
+      }
+    ],
+    "overlays": [
+      {
+        "key": "workshop",
+        "kind": "record",
+        "component": "com_visforms",
+        "view": "visform",
+        "fields": {
+          "name": "workshop-signup",
+          "title": "Workshop signup",
+          "published": 1,
+          "access": 1,
+          "language": "*",
+          "description": "<p>Try the registration form with sample details. No email will be sent and the demo will not store your entry.</p>",
+          "textresult": "<p>Thank you! Your sample registration is complete.</p>",
+          "saveresult": 0,
+          "emailreceipt": 0,
+          "emailresult": 0,
+          "uploadpath": "tmp",
+          "spambotcheck": 0,
+          "captcha": 0,
+          "layoutsettings": {
+            "formlayout": "bt5"
+          }
+        }
+      },
+      {
+        "key": "attendee",
+        "kind": "record",
+        "component": "com_visforms",
+        "view": "visfield",
+        "dependsOn": [
+          "workshop"
+        ],
+        "fields": {
+          "fid": {
+            "$ref": "workshop",
+            "field": "id"
+          },
+          "name": "attendee",
+          "label": "Your name",
+          "typefield": "text",
+          "published": 1,
+          "defaultvalue": {
+            "f_text_fillwith": "0",
+            "f_text_attribute_required": "required"
+          }
+        }
+      },
+      {
+        "key": "contact",
+        "kind": "record",
+        "component": "com_visforms",
+        "view": "visfield",
+        "dependsOn": [
+          "workshop"
+        ],
+        "fields": {
+          "fid": {
+            "$ref": "workshop",
+            "field": "id"
+          },
+          "name": "contact",
+          "label": "Email address",
+          "typefield": "email",
+          "published": 1,
+          "defaultvalue": {
+            "f_email_fillwith": "0",
+            "f_email_attribute_required": "required"
+          }
+        }
+      },
+      {
+        "key": "signup",
+        "kind": "record",
+        "component": "com_visforms",
+        "view": "visfield",
+        "dependsOn": [
+          "workshop"
+        ],
+        "fields": {
+          "fid": {
+            "$ref": "workshop",
+            "field": "id"
+          },
+          "name": "signup",
+          "label": "Register",
+          "typefield": "submit",
+          "published": 1,
+          "defaultvalue": {
+            "f_submit_attribute_class": "btn btn-primary"
+          }
+        }
+      }
+    ]
+  }
+}

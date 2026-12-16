@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "default": "visforms",
+  "deploys": [
+    {
+      "id": "visforms",
+      "title": "Visforms Base",
+      "file": "./visforms.json",
+      "joomla": [
+        "6"
+      ]
+    }
+  ]
+}

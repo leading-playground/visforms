@@ -1,0 +1,43 @@
+.brand img { width: 36px; height: 36px; object-fit: contain; }
+.brand-product {
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+
+/* Joomla's own animated loader, bundled locally with the site. */
+.launch-scene::before {
+  content: "";
+  grid-area: 1 / 2;
+  place-self: center;
+  width: clamp(145px, 19vw, 264px);
+  aspect-ratio: 1;
+  background: url("./assets/joomla-loader.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.launch-scene .launch-copy { grid-area: 1 / 1; }
+.launch-scene img.rocket-icon { content: url("./assets/joomla-loader.svg"); }
+.header-actions #reset-button {
+  border-color: currentColor;
+  padding-inline: 10px;
+  gap: 6px;
+}
+.header-actions #reset-button:disabled { display: none; }
+@media (max-width: 760px) {
+  .launch-scene { align-content: center; }
+  .launch-scene::before {
+    grid-area: 1 / 1;
+    width: clamp(60px, 17vw, 96px);
+    margin-bottom: 20px;
+  }
+  .launch-scene .launch-copy { grid-area: 2 / 1; }
+  .header-actions #reset-button .je-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch-scene::before { background-image: none; }
+}

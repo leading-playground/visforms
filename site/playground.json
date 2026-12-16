@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "brand": {
+    "name": "Form Lab",
+    "title": "Form Lab (Visforms Base demo)",
+    "productLabel": "FORM LAB",
+    "footer": {
+      "company": "Form Lab",
+      "credit": "Independent Visforms Base demo",
+      "url": "https://github.com/leading-playground/visforms/tree/main/site#readme"
+    },
+    "description": "Build a workshop registration form with Visforms Base.",
+    "logo": "assets/logo.png",
+    "favicon": "assets/logo.png",
+    "colors": {
+      "dark": {
+        "header-start": "#221B42",
+        "header-end": "#30315B",
+        "focus": "#B7FBF4"
+      },
+      "light": {
+        "header-start": "#ECF0FF",
+        "header-end": "#E2FCF9",
+        "focus": "#383183"
+      }
+    }
+  },
+  "features": {
+    "launchMedia": false,
+    "deployments": false,
+    "editor": false,
+    "database": false,
+    "settings": false,
+    "repositoryLinks": false,
+    "guides": false,
+    "backups": false,
+    "upload": false,
+    "download": false,
+    "credentials": false,
+    "share": false,
+    "mail": false,
+    "phpVersion": false,
+    "joomlaVersion": false,
+    "phpSettings": false
+  },
+  "defaults": {
+    "phpVersion": "8.4",
+    "immediate": true,
+    "toolbarReset": true
+  }
+}
