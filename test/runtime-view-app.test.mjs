@@ -11,10 +11,10 @@ const source = await readFile(new URL('../src/app.mjs', import.meta.url), 'utf8'
 const initializeSource = source.slice(source.indexOf('async function initialize() {'), source.indexOf('\nasync function startInterface()'));
 const base = 'https://example.test/playground/';
 const liveSite = { deployId: 'jcb', joomlaVersion: '6.1.0', phpVersion: '8.4', storageKey: 'live', persistence: true, initialPath: '/' };
-async function initialize({ url = base, saved = false, live = null, active = null, attachFailure = false, siteFeatures = {} } = {}) {
+async function initialize({ url = base, saved = false, live = null, active = null, attachFailure = false, siteFeatures = {}, siteDefaults = {} } = {}) {
   const calls = { launch: [], attach: [], countdown: 0, errors: [] }, elements = new Map();
   const context = {
-    URL, Map, Boolean, Object, siteFeatures, siteLaunchURL, siteSharedConfiguration, allowedSiteSelection, siteStorageKey, setInterval() {},
+    URL, Map, Boolean, Object, siteFeatures, siteDefaults, siteLaunchURL, siteSharedConfiguration, allowedSiteSelection, siteStorageKey, setInterval() {},
     location: { href: url }, document: { hidden: false, documentElement: { dataset: {} } },
     $: id => { if (!elements.has(id)) elements.set(id, {}); return elements.get(id); },
     fields: { phpVersion: {}, deployId: {} }, deploymentURL: base,
@@ -49,6 +49,20 @@ test('first visit retains its launch countdown and does not immediately start wo
   assert.equal(calls.countdown, 1);
   assert.deepEqual(calls.launch, []);
   assert.deepEqual(calls.errors, []);
+});
+
+test('immediate startup respects explicit launch options and disabled automatic launch', async () => {
+  for (const [query, immediate, autoLaunch, launches, countdowns] of [
+    ['', true, true, 1, 0],
+    ['?immediate=0', true, true, 0, 1],
+    ['?immediate=1', false, true, 1, 0],
+    ['?start=0', true, true, 0, 0],
+    ['', true, false, 0, 0],
+  ]) {
+    const { calls } = await initialize({ url: base + query, siteDefaults: { immediate }, siteFeatures: { autoLaunch } });
+    assert.deepEqual(calls.errors, []);
+    assert.deepEqual([calls.launch.length, calls.countdown], [launches, countdowns], query || 'bare URL');
+  }
 });
 
 test('a saved live site resumes immediately and remains persistent despite an old opt-out URL', async () => {

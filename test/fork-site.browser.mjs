@@ -28,7 +28,10 @@ test('the composed site opens its default deployment selector and protected cred
   assert.ok(selected);
   assert.equal(await page.locator('#deploy option:checked').textContent(), selected.title);
   const publicProfile = await page.locator('#playground-site').allTextContents();
-  const { features = {} } = publicProfile.length ? JSON.parse(publicProfile[0]) : {};
+  const { features = {}, defaults = {} } = publicProfile.length ? JSON.parse(publicProfile[0]) : {};
+  const toolbarReset = defaults.toolbarReset && features.header !== false && features.navigation !== false && features.lifecycle !== false;
+  assert.equal(await page.locator('#nav-admin + #reset-button').count(), toolbarReset ? 1 : 0);
+  assert.equal(await page.locator('#reset-button').count(), 1);
   if (features.phpVersion === false) assert.equal(await page.locator('#php-version').inputValue(), manifest.defaults.phpVersion);
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), manifest.deployment.canonicalUrl);
   const about = page.locator(features.footer === false ? '#site-credits' : '#information-button');

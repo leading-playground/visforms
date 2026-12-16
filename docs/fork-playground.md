@@ -37,7 +37,7 @@ footer belong to Field Notes. [Example profile and recipe](../examples/fork-site
 
 | File in your fork | Purpose |
 | --- | --- |
-| `site/playground.json` | Optional site name, branding, features, PHP default and public URL. |
+| `site/playground.json` | Optional site name, branding, features, PHP version, startup and reset defaults, and public URL. |
 | `site/deploys/catalog.json` | Optional complete list of visible deployments, their order and defaults. Without it, the official catalog supplies the list. |
 | `site/deploys/<id>.json` | Complete recipe for a listed ID. This takes precedence over the upstream recipe with that ID. |
 | `site/assets/` | Brand images, favicon and assets referenced by the theme. |
@@ -126,6 +126,24 @@ rejects `"credits": false`. About lists the upstream projects and their licenses
 The distribution includes the original `LICENSE`, `NOTICE` and dependency notices.
 Keep About, its links and the notices usable when writing custom CSS. Fork
 owners control the source and styles they distribute.
+
+### Skip the countdown and put Reset site beside Admin
+
+For a demo that starts immediately and keeps the toolbar visible, use this
+profile in `site/playground.json`. If you already have a profile, merge the
+two keys into its `defaults` object. Both default to `false`.
+
+```json
+{
+  "schemaVersion": 1,
+  "defaults": { "immediate": true, "toolbarReset": true }
+}
+```
+
+- `immediate` skips the countdown when `features.autoLaunch` is enabled. Explicit launch options in the URL still take precedence. Use `?start=0` to inspect the setup before launching.
+- `toolbarReset` moves the existing **Reset site** button beside **Admin** when `header`, `navigation` and `lifecycle` are enabled. Visitors can cancel or confirm to replace their local files and database with a fresh copy.
+
+These settings require no custom JavaScript or workflow changes.
 
 ## Change the branding
 
@@ -217,7 +235,7 @@ The [catalog schema](../deploys/catalog.schema.json) and [recipe schema](../depl
 
 ## Exact site-profile and branding conventions
 
-The supported top-level keys in `site/playground.json` are `schemaVersion`, `publicUrl`, `brand`, `features` and `defaults`. Use schema version 1. Unknown profile keys and unknown feature names fail the build. Each optional feature takes a JSON boolean. The supported key under `defaults` is `phpVersion`, a **string** such as `"8.4"`. Choose a minor shipped by the engine and compatible with the default deployment. Joomla-major defaults belong in the deployment catalog.
+The supported top-level keys in `site/playground.json` are `schemaVersion`, `publicUrl`, `brand`, `features` and `defaults`. Use schema version 1. Unknown profile keys and unknown feature names fail the build. Each optional feature takes a JSON boolean. Under `defaults`, `immediate` and `toolbarReset` take JSON booleans and `phpVersion` takes a **string** such as `"8.4"`. Choose a minor shipped by the engine and compatible with the default deployment. Joomla-major defaults belong in the deployment catalog.
 
 - **Identity.** Setting `brand.name` without a logo produces a text wordmark. The title falls back to the name; set `brand.title` for a different browser-tab title. Set `productLabel` for the short label beside the wordmark and `description` for the HTML description.
 - **Images.** A single logo string works for both themes. In the object form, a single supplied light or dark asset also covers both themes. Image paths start with `assets/`, relative to `site/`; match filename case exactly. Supported extensions are `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif` and `.ico`. The favicon accepts the same local path convention.

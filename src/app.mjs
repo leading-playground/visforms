@@ -38,10 +38,21 @@ import { createStorageManagement, createRuntimeStorageAdapter, runtimeStorageIde
 import { createRuntimeViewHost, attachRuntimeView, readRuntimeViewURL, readActiveRuntimeView, runtimeViewURL } from './runtime-views.mjs';
 import { createMailController } from './mail/dialog.mjs';
 
-import { normalizeSiteFeatures, siteLaunchURL, siteSharedConfiguration, allowedSiteSelection, siteRuntimeSelection, siteStorageKey } from './site-features.mjs';
+import { normalizeSiteDefaults, normalizeSiteFeatures, siteLaunchURL, siteSharedConfiguration, allowedSiteSelection, siteRuntimeSelection, siteStorageKey } from './site-features.mjs';
 
 const $ = (id) => document.getElementById(id);
-const siteFeatures = normalizeSiteFeatures(JSON.parse($('playground-site')?.textContent || '{}').features);
+const siteProfile = JSON.parse($('playground-site')?.textContent || '{}');
+const siteFeatures = normalizeSiteFeatures(siteProfile.features);
+const siteDefaults = normalizeSiteDefaults(siteProfile.defaults);
+const toolbarReset = siteDefaults.toolbarReset && siteFeatures.header !== false
+  && siteFeatures.navigation !== false && siteFeatures.lifecycle !== false;
+const resetPrompt = toolbarReset ? 'confirm.reset' : 'lifecycle.resetConfirm';
+const resetAction = toolbarReset ? 'action.resetStart' : 'lifecycle.resetContinue';
+if (toolbarReset) {
+  // Keep the original button, lifecycle handlers and confirmation flow.
+  $('reset-button').classList.add('tool-button');
+  $('nav-admin').after($('reset-button'));
+}
 const mailController = siteFeatures.mail === false ? null : createMailController({ button: $('mail-button'), badge: $('mail-count'), t,
   onError: error => feedback(error, { error: true, persistent: true }) });
 const deploymentURL = new URL('../', import.meta.url).href;
@@ -618,12 +629,12 @@ async function confirmLiveReplacement({ reset = false } = {}) {
     const dialog = document.createElement('dialog');
     dialog.className = 'rocket-dialog'; dialog.dataset.liveReplacement = 'true';
     const heading = document.createElement('h2'); heading.id = 'live-replacement-title';
-    heading.textContent = t(reset ? 'lifecycle.resetConfirm' : 'lifecycle.replaceConfirm');
+    heading.textContent = t(reset ? resetPrompt : 'lifecycle.replaceConfirm');
     dialog.setAttribute('aria-labelledby', heading.id);
     const actions = document.createElement('div'); actions.className = 'dialog-actions';
     const finish = value => { dialog.close(); dialog.remove(); activeElement?.focus(); resolveChoice(value); };
     for (const [value, label] of [['cancel', 'lifecycle.cancel'], ['backup', 'lifecycle.keepBackup'],
-      ['download', 'lifecycle.keepDownload'], ['continue', reset ? 'lifecycle.resetContinue' : 'lifecycle.continue']]) {
+      ['download', 'lifecycle.keepDownload'], ['continue', reset ? resetAction : 'lifecycle.continue']]) {
       if ((value === 'backup' && siteFeatures.backups === false) || (value === 'download' && siteFeatures.download === false)) continue;
       const button = document.createElement('button'); button.type = 'button';
       button.className = 'button button-secondary'; button.dataset.replaceChoice = value;
@@ -1492,7 +1503,7 @@ async function closeSite({ reset = false, save = false, onFailure } = {}) {
     }
     $('preview-label').textContent = t('title.site');
     clearFeedback(); show('welcome');
-    activity(reset ? t('lifecycle.resetConfirm') : t('lifecycle.stopped'));
+    activity(reset ? t(resetPrompt) : t('lifecycle.stopped'));
     return true;
   } catch (error) {
     onFailure?.(error);
@@ -2705,7 +2716,7 @@ async function initialize() {
     activity(shouldResume ? 'Reopening your saved site…' : 'Ready to launch. Choose a starting point and your runtime versions.');
     if (siteFeatures.autoLaunch !== false && (!params.has('start') || parsed.autostart) && !automaticLaunchPaused && !document.hidden) {
       if (shouldResume) void launch({ importedConfiguration: input, resumeOnly: true });
-      else if (parsed.immediate) void launch();
+      else if (params.has('immediate') ? parsed.immediate : siteDefaults.immediate) void launch();
       else launchCountdown.start();
     }
   } catch (error) {

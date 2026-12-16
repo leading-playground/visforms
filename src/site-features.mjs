@@ -51,13 +51,18 @@ export function normalizeSiteFeatures(input = {}) {
 }
 
 export function normalizeSiteDefaults(input = {}) {
-  settingsObject(input, 'Site defaults');
-  for (const key of Object.keys(input)) {
-    if (key !== 'phpVersion') throw new TypeError(`Unknown site default: ${key}.`);
+  const result = {};
+  for (const [key, value] of Object.entries(settingsObject(input, 'Site defaults'))) {
+    if (key === 'phpVersion') {
+      if (typeof value !== 'string' || !/^\d+\.\d+$/.test(value)) throw new TypeError('defaults.phpVersion must be a PHP minor version such as "8.4".');
+    } else if (key === 'immediate' || key === 'toolbarReset') {
+      if (typeof value !== 'boolean') throw new TypeError(`defaults.${key} must be a boolean.`);
+    } else {
+      throw new TypeError(`Unknown site default: ${key}.`);
+    }
+    result[key] = value;
   }
-  if (input.phpVersion === undefined) return {};
-  if (typeof input.phpVersion !== 'string' || !/^\d+\.\d+$/.test(input.phpVersion)) throw new TypeError('defaults.phpVersion must be a PHP minor version such as "8.4".');
-  return { phpVersion: input.phpVersion };
+  return result;
 }
 
 /** Emitted in the document head: no loading flash and dynamic controls stay hidden. */

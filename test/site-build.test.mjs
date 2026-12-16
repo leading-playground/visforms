@@ -55,6 +55,21 @@ test('compose the shipped fork example against a reusable engine in a project Pa
   assert.notEqual((await json(path.join(directory, 'build.json'))).id, buildId);
 });
 
+test('site profiles validate launch and reset defaults independently of the PHP version', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'site-defaults-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  async function profile(defaults) {
+    await writeFile(path.join(directory, 'playground.json'), JSON.stringify({ defaults }));
+    return readSiteProfile(directory);
+  }
+  for (const defaults of [{ immediate: true }, { toolbarReset: false }, { phpVersion: '8.4', immediate: false, toolbarReset: true }]) {
+    assert.deepEqual((await profile(defaults)).defaults, defaults);
+  }
+  await assert.rejects(profile({ immediate: 'true' }), /defaults\.immediate must be a boolean/);
+  await assert.rejects(profile({ toolbarReset: 1 }), /defaults\.toolbarReset must be a boolean/);
+  await assert.rejects(profile({ unknown: true }), /Unknown site default/);
+});
+
 test('the default shell stays byte-identical and project repository names retain their case', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'stock-shell-'));
   t.after(() => rm(root, { recursive: true, force: true }));
