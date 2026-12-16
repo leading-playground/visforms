@@ -64,3 +64,25 @@ test('requires a single uncredentialed HTTPS extension feed', () => {
     assert.throws(() => installerFeed(zip({ 'pkg_jevents.xml': xml })));
   }
 });
+
+test('Visforms accepts a bare extension declaration only once in the XML prolog', () => {
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE extension>
+<extension version="6.0.0" type="package" method="upgrade">
+  <name>pkg_vfbase</name>
+  <packagename>vfbase</packagename>
+  <version>6.2.4</version>
+  <updateservers>
+    <server type="extension" priority="1" name="vfbase">https://vi-solutions.de/updates/visforms/extension_vfbase.xml</server>
+  </updateservers>
+</extension>`;
+  const archive = text => zip({ 'pkg_vfbase.xml': text });
+  assert.equal(installerVersion(archive(xml), 'pkg_vfbase'), '6.2.4');
+  assert.deepEqual(installerFeed(archive(xml)), {
+    element: 'pkg_vfbase', url: 'https://vi-solutions.de/updates/visforms/extension_vfbase.xml',
+  });
+  for (const other of ['<!DOCTYPE html>', '<!DOCTYPE extension><!DOCTYPE extension>',
+    '<!DOCTYPE extension SYSTEM "https://example.org/other.dtd">', '<!DOCTYPE extension [<!ENTITY data "text">]>']) {
+    assert.throws(() => installerFeed(archive(xml.replace('<!DOCTYPE extension>', other))), /Invalid or ambiguous/);
+  }
+});

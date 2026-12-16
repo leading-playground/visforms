@@ -31,11 +31,11 @@
     ],
     "extensions": [
       {
-        "url": "https://vi-solutions.de/en/joomla-extension-downloads/joomla-form-extension-visforms/visforms-base-6/vfbase_j6.0.0_6.2.4.zip?format=zip",
+        "url": "https://raw.githubusercontent.com/leading-playground/visforms/dccbf6c26c4a04f2e762b49fea78f6e1894d62db/site/packages/b09342b8fd2d8a26293bd3b784b5a66b51da5f7f94520b80d0b44cf809ec5b71.zip",
         "sha256": "b09342b8fd2d8a26293bd3b784b5a66b51da5f7f94520b80d0b44cf809ec5b71"
       },
       {
-        "url": "https://raw.githubusercontent.com/leading-playground/visforms/main/site/installer/formlab-1.0.0.zip",
+        "url": "https://raw.githubusercontent.com/leading-playground/visforms/365b84f820579a2c1a007dbfd88824fddee829ff/site/installer/formlab-1.0.0.zip",
         "sha256": "89635abb46621f6208c3abd01cf0195913f1db46c040a9dd9bb720d7ee6c2109"
       }
     ],

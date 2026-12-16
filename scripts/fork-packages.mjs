@@ -36,7 +36,8 @@ async function localPackages(site) {
 
 async function plan(site) {
   const config = await readJSON(path.join(site, 'updates.json'));
-  if (config.schemaVersion !== 1 || !Array.isArray(config.extensions) || !config.extensions.length) {
+  if (config.extensions === undefined && typeof config.sync === 'boolean') config.extensions = [];
+  if (config.schemaVersion !== 1 || !Array.isArray(config.extensions)) {
     throw new Error('Expected site/updates.json schema 1 with extension sources.');
   }
   const recipes = new Map();
@@ -163,7 +164,10 @@ export async function preparePackages(site, { fetcher = fetch } = {}) {
   // A new fork always tests and retains its known-good baseline before any upgrade.
   const missing = [...pins.values()].filter(item => !item.file);
   if (missing.length) {
-    const { publicUrl } = await readJSON(path.join(site, 'playground.json'));
+    const { publicUrl } = await readJSON(path.join(site, 'playground.json')).catch(error => {
+      if (error.code === 'ENOENT') return {};
+      throw error;
+    });
     for (const { pin } of missing) await save(pin.sha256, await recover(pin, publicUrl, fetcher));
     console.log('Archived ' + missing.length + ' verified installer(s).');
     return 'archive';

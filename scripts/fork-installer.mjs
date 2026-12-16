@@ -23,7 +23,10 @@ function attributeType(input) {
 // Read only plain, direct metadata. Nested extension versions and commented
 // examples must not qualify a new installer for an automatic update.
 function manifest(xml) {
-  const tags = /<!--[^]*?-->|<!\[CDATA\[([^]*?)\]\]>|<\?xml\s[^?]*\?>|<(\/)?([\w:.-]+)((?:[^<>"']|"[^"]*"|'[^']*')*)>|[^<]+/y;
+  // Visforms declares the extension root. Accept only the bare declaration,
+  // never an external identifier, an internal subset or an entity definition.
+  xml = xml.replace(/^<\?xml\s[^?<>]*\?>/, '').replace(/^\s*<!DOCTYPE\s+extension\s*>/, '');
+  const tags = /<!--[^]*?-->|<!\[CDATA\[([^]*?)\]\]>|<(\/)?([\w:.-]+)((?:[^<>"']|"[^"]*"|'[^']*')*)>|[^<]+/y;
   const stack = [];
   const values = {};
   const feeds = [];
@@ -33,7 +36,7 @@ function manifest(xml) {
     if (!match) invalid();
     offset = tags.lastIndex;
     const [token, cdata, close, name, attributes] = match;
-    if (token.startsWith('<!--') || (match.index === 0 && token.startsWith('<?xml'))) continue;
+    if (token.startsWith('<!--')) continue;
     if (!name) {
       if (stack.length) stack.at(-1).text += cdata ?? token.replaceAll('&amp;', '&');
       else if (token.trim()) invalid();

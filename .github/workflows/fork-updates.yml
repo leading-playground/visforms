@@ -45,6 +45,8 @@ jobs:
       - name: Prepare the fork's candidate
         if: hashFiles('fork/site/updates.json') != ''
         working-directory: fork
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/fork-packages.mjs prepare
       - name: Collect the candidate patch
         id: patch
