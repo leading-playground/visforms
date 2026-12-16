@@ -9,7 +9,9 @@ export async function readReleaseMetadata(url, fetchImpl, token) {
       if (response.ok) return await response.text();
       await response.body?.cancel();
       if (![408, 429, 500, 502, 503, 504].includes(response.status)) throw new Error(`HTTP ${response.status} for ${url}`);
-      if (attempt === 3) throw new Error(`HTTP ${response.status} for ${url} after three attempts`);
+      if (attempt === 3) {
+        throw Object.assign(new Error(`HTTP ${response.status} for ${url} after three attempts`), { status: response.status });
+      }
     } catch (error) {
       if (attempt === 3 || !(error instanceof TypeError || ['AbortError', 'TimeoutError'].includes(error.name))) throw error;
     }

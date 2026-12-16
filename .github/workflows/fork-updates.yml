@@ -1,0 +1,168 @@
+name: Refresh fork extensions
+
+on:
+  push:
+    branches: ['**']
+    paths: ['site/updates.json', 'site/acceptance.json', '.github/workflows/fork-updates.yml']
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: fork-updates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: >-
+      github.event.repository.fork && github.repository != 'joomengine/playground' &&
+      (vars.PLAYGROUND_FORK_PAGES == 'true' || (vars.PLAYGROUND_FORK_PAGES == 'manual' && github.event_name == 'workflow_dispatch'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
+      digest: ${{ steps.patch.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: fork
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: hashFiles('fork/site/updates.json') != ''
+        with:
+          node-version-file: fork/.node-version
+          package-manager-cache: false
+      - name: Prepare the fork's candidate
+        if: hashFiles('fork/site/updates.json') != ''
+        working-directory: fork
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/fork-packages.mjs prepare
+      - name: Collect the candidate patch
+        id: patch
+        if: hashFiles('fork/site/updates.json') != ''
+        working-directory: fork
+        env:
+          PREVIEW: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'workflow_dispatch' }}
+        run: |
+          git add -A -- site
+          if git diff --cached --quiet; then
+            echo "validate=$PREVIEW" >> "$GITHUB_OUTPUT"
+            echo 'No package changes.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            git diff --cached --binary --full-index --no-renames -- site > "$RUNNER_TEMP/updates.patch"
+            echo "digest=$(sha256sum "$RUNNER_TEMP/updates.patch" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            echo 'validate=true' >> "$GITHUB_OUTPUT"
+            git diff --cached --stat >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Read the fork's published Pages address
+        if: steps.patch.outputs.validate == 'true'
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pages_url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.html_url')
+          echo "url=$pages_url" >> "$GITHUB_OUTPUT"
+      - name: Select the official published engine
+        if: steps.patch.outputs.validate == 'true'
+        id: select
+        env:
+          PLAYGROUND_SITE_DIR: ${{ github.workspace }}/fork/site
+          PAGES_URL: ${{ steps.pages.outputs.url }}
+        run: node fork/scripts/fork-engine.mjs select
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: steps.patch.outputs.validate == 'true'
+        with:
+          repository: joomengine/playground
+          ref: ${{ steps.select.outputs.sha }}
+          path: engine
+          persist-credentials: false
+      - name: Verify the candidate and exercise the demo
+        if: steps.patch.outputs.validate == 'true'
+        working-directory: engine
+        env:
+          ENGINE_BUILD_ID: ${{ steps.select.outputs.id }}
+          ENGINE_SHA: ${{ steps.select.outputs.sha }}
+          ENGINE_RUN_ID: ${{ steps.select.outputs.run_id }}
+          PLAYGROUND_SITE_DIR: ${{ github.workspace }}/fork/site
+          PAGES_URL: ${{ steps.select.outputs.url }}
+        run: |
+          npm ci --ignore-scripts
+          node ../fork/scripts/fork-packages.mjs seed
+          node scripts/build-public-artifact.mjs compose
+          node scripts/build-public-artifact.mjs snapshots --reuse-prepared
+          node scripts/build-public-artifact.mjs verify
+          npx --no-install playwright install --with-deps --only-shell chromium
+          cp ../fork/test/fork-{site.browser,acceptance}.mjs test/
+          node --test test/fork-site.browser.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.patch.outputs.changed == 'true'
+        with:
+          name: fork-package-updates
+          path: ${{ runner.temp }}/updates.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  promote:
+    needs: validate
+    if: >-
+      needs.validate.outputs.changed == 'true' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fork-package-updates
+          path: ${{ runner.temp }}/candidate
+      - name: Check the tested patch without checking out candidate files
+        env:
+          DIGEST: ${{ needs.validate.outputs.digest }}
+        run: |
+          patch="$RUNNER_TEMP/candidate/updates.patch"
+          test "$(sha256sum "$patch" | cut -d' ' -f1)" = "$DIGEST"
+          git apply --cached --binary --whitespace=nowarn "$patch"
+          git diff --cached --raw --no-renames -z > "$RUNNER_TEMP/changes"
+          while IFS= read -r -d '' entry && IFS= read -r -d '' file; do
+            if [[ "$entry" == ':100644 100644 '*' M' && "$file" =~ ^site/(updates|deploys/[a-z0-9][a-z0-9-]{0,63})\.json$ ]]; then
+              continue
+            fi
+            if [[ "$entry" == ':000000 100644 '*' A' && "$file" =~ ^site/packages/([a-f0-9]{64})\.zip$ ]]; then
+              expected=${BASH_REMATCH[1]}
+              test "$(git show ":$file" | sha256sum | cut -d' ' -f1)" = "$expected"
+              continue
+            fi
+            echo 'Unexpected package update path, mode or operation.' >&2
+            exit 1
+          done < "$RUNNER_TEMP/changes"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh verified fork extensions'
+      - name: Advance the tested base and request publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git_auth() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
+          current=$(git_auth ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo 'The default branch changed during validation. The next refresh will test the new base.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git_auth push origin "HEAD:$GITHUB_REF"
+          gh workflow run fork-pages.yml --ref "$GITHUB_REF_NAME"

@@ -1,0 +1,47 @@
+name: Sync fork with Playground
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playground-fork-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.event.repository.fork &&
+      github.repository != 'joomengine/playground' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' || vars.PLAYGROUND_FORK_SYNC == 'true' ||
+       (vars.PLAYGROUND_FORK_SYNC == '' && vars.PLAYGROUND_FORK_PAGES == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check upstream changes and preserve the fork's site
+        id: prepare
+        env:
+          CHECK_SITE_SYNC: ${{ github.event_name == 'schedule' && vars.PLAYGROUND_FORK_SYNC == '' }}
+        run: bash scripts/sync-fork.sh
+      - name: Advance the default branch
+        if: steps.prepare.outputs.candidate != ''
+        env:
+          CANDIDATE: ${{ steps.prepare.outputs.candidate }}
+          WORKFLOWS: ${{ steps.prepare.outputs.workflows }}
+          GH_TOKEN: ${{ steps.prepare.outputs.workflows == 'true' && secrets.PLAYGROUND_SYNC_TOKEN || github.token }}
+        run: |
+          if [[ "$WORKFLOWS" == true ]]; then
+            echo 'Workflow changes require PLAYGROUND_SYNC_TOKEN with Contents and Workflows write access or a manual fork sync.'
+          fi
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "$CANDIDATE:$GITHUB_REF"

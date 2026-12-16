@@ -73,10 +73,16 @@ jobs:
           PAGES_URL: ${{ steps.select.outputs.url }}
         run: |
           npm ci --ignore-scripts
+          if [[ -f "$PLAYGROUND_SITE_DIR/updates.json" ]]; then
+            node ../fork/scripts/fork-packages.mjs seed
+          fi
           node scripts/build-public-artifact.mjs compose
           node scripts/build-public-artifact.mjs snapshots --reuse-prepared
           node scripts/build-public-artifact.mjs verify
           npx --no-install playwright install --with-deps --only-shell chromium
+          if [[ -f "$PLAYGROUND_SITE_DIR/acceptance.json" ]]; then
+            cp ../fork/test/fork-{site.browser,acceptance}.mjs test/
+          fi
           node --test test/fork-site.browser.mjs
           node scripts/fork-engine.mjs smoke-files
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
