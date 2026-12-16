@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "sync": true,
+  "extensions": [
+    {
+      "deploy": "visforms",
+      "index": 0,
+      "source": {
+        "type": "manifest",
+        "version": "6.2.4"
+      }
+    }
+  ]
+}
