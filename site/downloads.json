@@ -1,0 +1,12 @@
+{
+  "placement": "both",
+  "extensions": [
+    {
+      "deploy": "visforms",
+      "index": 0,
+      "name": "Visforms Base",
+      "url": "https://vi-solutions.de/en/joomla-extension-downloads/joomla-form-extension-visforms/visforms-base-6/vfbase_j6.0.0_6.2.4.zip?format=zip",
+      "sha256": "b09342b8fd2d8a26293bd3b784b5a66b51da5f7f94520b80d0b44cf809ec5b71"
+    }
+  ]
+}
