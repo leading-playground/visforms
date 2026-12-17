@@ -18,6 +18,7 @@ import { deploymentLaunchReadiness } from './launch-readiness.mjs';
 import { startAutosave } from './autosave.mjs';
 import { presentError } from './error-presentation.mjs';
 import { createExtensionInputs } from './extension-inputs.mjs';
+import { createExtensionDownloads } from './extension-downloads.mjs';
 import { createStructuredInputs } from './structured-inputs.mjs';
 import { loadDeploymentFormSchemas } from './deployment-form-schema.mjs';
 import { administratorCaptureTargets } from './deployment-capture.mjs';
@@ -44,6 +45,7 @@ const $ = (id) => document.getElementById(id);
 const siteProfile = JSON.parse($('playground-site')?.textContent || '{}');
 const siteFeatures = normalizeSiteFeatures(siteProfile.features);
 const siteDefaults = normalizeSiteDefaults(siteProfile.defaults);
+const updateExtensionDownloads = createExtensionDownloads(siteProfile.extensionDownloads, siteFeatures);
 const toolbarReset = siteDefaults.toolbarReset && siteFeatures.header !== false
   && siteFeatures.navigation !== false && siteFeatures.lifecycle !== false;
 const resetPrompt = toolbarReset ? 'confirm.reset' : 'lifecycle.resetConfirm';
@@ -1156,6 +1158,7 @@ async function changeJcbSelection() {
 }
 
 function applyConfiguration(config, input = config, deploy) {
+  updateExtensionDownloads?.(config);
   administratorEdited = false;
   refreshNightlyOnNextLaunch = false;
   if (deploy) currentDeployRecipe = deploy;
@@ -2521,6 +2524,7 @@ function setupInterface() {
     renderSavedSites(); renderEditorLists();
     languageSelector?.refresh(); deploymentLanguageSelector?.refresh();
     extensionInputs?.refresh();
+    if (editorConfiguration) updateExtensionDownloads?.(editorConfiguration);
     updateCaptureAction();
     if (catalog && fields.joomlaVersion.value) renderDynamicChoices();
   });

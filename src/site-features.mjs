@@ -30,7 +30,7 @@ const features = {
   theme: '#theme-toggle',
   interfaceLanguage: '.interface-language',
   repositoryLinks: '.repository-links',
-  guides: '.footer-tools a',
+  guides: '.footer-tools a:not(.extension-download-footer)',
   credits: { required: true },
 };
 

@@ -42,6 +42,7 @@ footer belong to Field Notes. [Example profile and recipe](../examples/fork-site
 | `site/deploys/<id>.json` | Complete recipe for a listed ID. This takes precedence over the upstream recipe with that ID. |
 | `site/assets/` | Brand images, favicon and assets referenced by the theme. |
 | `site/theme.css` | Optional final stylesheet for the Playground interface. The Joomla site inside the frame uses its own template. |
+| `site/downloads.json` | Choose [which extensions visitors can download](#offer-extension-downloads) and where their links appear. |
 | `site/updates.json` | Opt into [stable extension updates and fork sync](#maintain-an-extension-demo). |
 | `site/packages/<sha256>.zip` | Archived installers from successful validations. Keep their original bytes. |
 | `site/acceptance.json` | Visible content to check in Joomla before and after Reset. |
@@ -147,6 +148,38 @@ two keys into its `defaults` object. Both default to `false`.
 - `toolbarReset` moves the existing **Reset site** button beside **Admin** when `header`, `navigation` and `lifecycle` are enabled. Visitors can cancel or confirm to replace their local files and database with a fresh copy.
 
 These settings require no custom JavaScript or workflow changes.
+
+### Offer extension downloads
+
+Add `site/downloads.json` to offer public installers from the active deployment.
+For example, a fork that includes the Weblinks recipe can use this file.
+
+```json
+{
+  "placement": "both",
+  "extensions": [
+    { "deploy": "weblinks", "index": 0, "name": "Weblinks" }
+  ]
+}
+```
+
+Set `placement` to `toolbar`, `footer` or `both`. A hidden header or footer stays
+hidden. Omit the file to disable extension links. The separate `features.download`
+setting controls the full site export.
+
+For each public package, set `deploy` to the recipe ID and `index` to its position
+in `configuration.extensions`, starting at zero. Update the indexes if you reorder
+the recipe. Leave out sample data, private packages and demo setup installers.
+One matching entry gives visitors a **Download Weblinks** link. Several matching
+entries open a single dialog with a ZIP link for each package in the listed order.
+Each link goes straight to the publisher. A displayed demo version comes from
+`site/updates.json`. Publishers that reuse a URL may serve a newer version.
+
+The build uses the recipe's public HTTPS URL. If the recipe points to an archived
+copy in `site/packages/`, add two fields to the entry. Set `url` to the publisher's
+public download URL and `sha256` to the digest **in the demo recipe**. This override
+applies only to that recipe digest. When an update replaces the package, the
+new recipe's publisher URL takes over. Never include download keys or credentials.
 
 ## Change the branding
 

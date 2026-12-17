@@ -279,3 +279,28 @@ html,body{background:var(--canvas);color:var(--ink)}
 @media(max-width:650px){.mail-dialog{padding:16px;width:96vw}.mail-split{grid-template-columns:minmax(0,1fr)}.mail-list{max-height:190px;border-inline-end:0;border-bottom:1px solid var(--line)}.mail-row{padding:10px 12px}.mail-detail{padding:14px}.mail-metadata{grid-template-columns:minmax(0,1fr);gap:2px}.mail-metadata dd{margin-bottom:7px}.mail-message-actions{align-items:stretch}.mail-tabs{flex:1}.mail-tab{padding:9px}.mail-body{height:32svh}.mail-dialog .dialog-heading h2{font-size:20px}}
 
 .site-credits{display:block;margin:4px 12px 4px auto;padding:5px 10px;border:0;background:var(--paper);color:var(--ink);cursor:pointer}
+
+/* Public extension links are separate from site export and the guide links. */
+.extension-download-toolbar,.footer-tools .extension-download-footer,.extension-download-list a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border-radius:6px;font-size:12px;font-weight:650;text-decoration:none}
+.extension-download-toolbar{max-width:min(100%,20rem);padding:7px 12px;margin-inline-start:6px;background:var(--button-bg,#ffc55b);color:var(--button-ink,#1d2335);border:1px solid transparent}
+.extension-download-toolbar:hover{background:var(--button-hover,#ffda8b)}
+.extension-download-toolbar>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extension-download-count{flex:none;border-radius:12px;padding:2px 6px;font-size:11px;line-height:1.3;background:color-mix(in srgb,currentColor 10%,transparent)}
+.footer-tools:has(.extension-download-footer){flex-wrap:wrap}
+.footer-tools .extension-download-footer{max-width:100%;padding:7px;color:var(--focus);overflow-wrap:anywhere}
+.footer-tools .extension-download-footer>span{text-decoration:underline;text-underline-offset:3px}
+#extension-downloads-dialog{max-width:30rem}
+#extension-downloads-dialog h2{overflow-wrap:anywhere}
+.extension-download-list{list-style:none;margin:0;padding:0}
+.extension-download-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.extension-download-list li:last-child{padding-block-end:0}
+.extension-download-list small{display:block;font-size:12px;color:var(--muted);margin-top:3px;unicode-bidi:plaintext}
+.extension-download-list a{flex:none;padding:7px 12px;border:1px solid var(--control-border);color:var(--focus)}
+.extension-download-list a:hover{background:var(--hover);border-color:currentColor}
+@media(max-width:760px){.extension-download-toolbar{max-width:45%;padding-inline:8px}}
+@media(max-width:480px){.extension-download-toolbar{max-width:40%;padding-inline:5px;gap:4px;margin-inline-start:0}}
+@media(max-width:389px){
+  .extension-download-toolbar{max-width:none;min-width:44px}
+  .extension-download-toolbar>span{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media(pointer:coarse){.extension-download-toolbar,.footer-tools .extension-download-footer,.extension-download-list a{min-height:44px}}

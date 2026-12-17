@@ -3,6 +3,7 @@ import path from 'node:path';
 import { inventory, sha256 } from './assets.mjs';
 import { writeBuildIdentity } from './build-identity.mjs';
 import { stageDeployCatalog } from './deploys.mjs';
+import { extensionDownloads } from './extension-downloads.mjs';
 import { stageSiteBrand } from './site-brand.mjs';
 import { normalizeSiteDefaults, normalizeSiteFeatures, siteFeatureStyles } from '../src/site-features.mjs';
 import { parseCatalog } from '../src/config.mjs';
@@ -96,9 +97,11 @@ export async function stageSiteShell({ directory, siteDirectory, profile, manife
   if (!canonical.test(html)) throw new Error('Missing canonical URL in Playground shell.');
   html = html.replace(canonical, () => `<link rel="canonical" href="${canonicalUrl.replaceAll('&', '&amp;')}">`);
   if (hasSite) {
-    const config = { schemaVersion: 1, features: profile.features ?? {}, defaults: profile.defaults ?? {} };
+    const config = { schemaVersion: 1, features: profile.features ?? {}, defaults: profile.defaults ?? {},
+      extensionDownloads: await extensionDownloads(siteDirectory, directory) };
     const css = siteFeatureStyles(config.features);
-    html = html.replace('</head>', `<script type="application/json" id="playground-site">${JSON.stringify(config)}</script>\n${css ? `<style id="playground-features">${css}</style>\n` : ''}</head>`);
+    const json = JSON.stringify(config).replaceAll('<', '\\u003c');
+    html = html.replace('</head>', () => `<script type="application/json" id="playground-site">${json}</script>\n${css ? `<style id="playground-features">${css}</style>\n` : ''}</head>`);
     const assets = await optionalStat(path.join(directory, 'site')) ? await inventory(path.join(directory, 'site')) : [];
     manifest.site = { schemaVersion: 1, sha256: sha256(JSON.stringify([profile, assets, await inventory(path.join(directory, 'deploys')), html])) };
   }

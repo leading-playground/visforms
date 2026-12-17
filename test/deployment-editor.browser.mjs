@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from 'playwright';
 import { createStaticServer } from './server.mjs';
+import { siteFeatureStyles } from '../src/site-features.mjs';
 
 const presets = ['jcb', 'jcb-mcp', 'servicedirectory', 'blank', 'heritage-demo', 'patchtester', 'weblinks'];
 const formManifest = { php: [{ version: '8.4' }], joomla: [{ version: '6.2.0', php: ['8.4'] }],
@@ -40,6 +41,58 @@ async function exportDeployment(page) {
 }
 
 for (const browserName of (process.env.PLAYGROUND_BROWSERS || 'chromium,firefox').split(',')) {
+test(`Fork extension downloads use direct publisher links in the selected locations (${browserName})`, { timeout: 60_000 }, async t => {
+  const entries = ['Cart', 'Gallery'].map((name, index) => ({ name, index, deploy: 'shop',
+    sha256: (index ? 'b' : 'a').repeat(64), url: `https://publisher.example/${name}.zip` }));
+  const pins = entries.map(({ sha256 }) => ({ sha256, url: `../assets/packages/${sha256}.zip` }));
+  const recipe = { schemaVersion: 1, id: 'shop', title: 'Shop', joomla: ['6'],
+    configuration: { siteName: 'Shop', extensions: pins } };
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const features = { download: false, guides: false };
+  const fixtures = { ...formFixtures,
+    'deploys/catalog.json': JSON.stringify({ schemaVersion: 1, default: 'shop', jcbPackages: {},
+      deploys: [{ id: 'shop', title: 'Shop', file: './shop.json', joomla: ['6'] }] }),
+    'deploys/shop.json': JSON.stringify(recipe),
+  };
+  const server = await createStaticServer({ directory: fileURLToPath(new URL('../', import.meta.url)), fixtures });
+  t.after(() => server.close());
+  const executablePath = process.env[`PLAYGROUND_${browserName.toUpperCase()}_EXECUTABLE`];
+  const browser = await { chromium, firefox }[browserName].launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  t.after(() => browser.close());
+  for (const placement of ['toolbar', 'footer', 'both']) {
+    const extensions = placement === 'both' ? entries : entries.slice(0, 1);
+    const settings = { features, defaults: { toolbarReset: true }, extensionDownloads: { placement, extensions } };
+    fixtures[''] = html.replace('</head>', () => `<style>${siteFeatureStyles(features)}</style>
+      <script type="application/json" id="playground-site">${JSON.stringify(settings)}</script></head>`);
+    const page = await browser.newPage();
+    await page.goto(`${server.url}?start=0`);
+    await page.locator('#embedded-launch:enabled').waitFor();
+    assert.equal(await page.locator('#nav-admin + #reset-button').count(), 1);
+    assert.ok(await page.locator('#download-dialog-button').isHidden());
+    for (const location of ['toolbar', 'footer']) {
+      const control = page.locator('.extension-download-' + location);
+      if (placement !== 'both' && placement !== location) {
+        assert.equal(await control.count(), 0);
+        continue;
+      }
+      assert.ok(await control.isVisible());
+      if (extensions.length === 1) {
+        assert.equal(await control.innerText(), 'Download Cart');
+        assert.equal(await control.getAttribute('href'), entries[0].url);
+        assert.equal(await control.getAttribute('target'), '_blank');
+      } else {
+        await control.click();
+        const modal = page.locator('#extension-downloads-dialog');
+        assert.ok(await modal.isVisible());
+        assert.deepEqual(await modal.locator('a').evaluateAll(links => links.map(link => link.href)), entries.map(item => item.url));
+        await page.keyboard.press('Escape');
+        await modal.waitFor({ state: 'hidden' });
+      }
+    }
+    await page.close();
+  }
+});
+
 test(`A fork can launch and edit a catalog without JCB or blank presets (${browserName})`, { timeout: 60_000 }, async t => {
   const recipe = { schemaVersion: 1, id: 'training', title: 'Training site', joomla: ['5'],
     configuration: { siteName: 'Training', startupCommands: [['cache:clean']] } };
