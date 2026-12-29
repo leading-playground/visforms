@@ -17,6 +17,7 @@ const features = {
   jcbVersion: '.field:has(> #jcb-version)',
   siteLanguage: '.field:has(#language)',
   share: '#share-button, #share-dialog',
+  live: '#live-button, #live-dialog, #live-controls, #live-dock',
   backups: '#backup-button, #local-images-button, #backups-panel',
   savedSites: '#legacy-sites, #recover-button',
   upload: '#upload-site-button',
@@ -55,6 +56,8 @@ export function normalizeSiteDefaults(input = {}) {
   for (const [key, value] of Object.entries(settingsObject(input, 'Site defaults'))) {
     if (key === 'phpVersion') {
       if (typeof value !== 'string' || !/^\d+\.\d+$/.test(value)) throw new TypeError('defaults.phpVersion must be a PHP minor version such as "8.4".');
+    } else if (key === 'toolbarLayout') {
+      if (!['classic', 'grouped'].includes(value)) throw new TypeError('defaults.toolbarLayout must be "classic" or "grouped".');
     } else if (key === 'immediate' || key === 'toolbarReset') {
       if (typeof value !== 'boolean') throw new TypeError(`defaults.${key} must be a boolean.`);
     } else {

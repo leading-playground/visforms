@@ -37,6 +37,7 @@ import { createSiteBackups } from './site-backups.mjs';
 import { createBackupPanel } from './backup-panel.mjs';
 import { createStorageManagement, createRuntimeStorageAdapter, runtimeStorageIdentity } from './storage-management.mjs';
 import { createRuntimeViewHost, attachRuntimeView, readRuntimeViewURL, readActiveRuntimeView, runtimeViewURL } from './runtime-views.mjs';
+import { mountGroupedToolbar } from './grouped-toolbar.mjs';
 import { createMailController } from './mail/dialog.mjs';
 
 import { normalizeSiteDefaults, normalizeSiteFeatures, siteLaunchURL, siteSharedConfiguration, allowedSiteSelection, siteRuntimeSelection, siteStorageKey } from './site-features.mjs';
@@ -316,21 +317,22 @@ async function updateLaunchReadiness() {
 }
 function openDialog(id) {
   const feature = { 'php-dialog': 'phpSettings', 'deploy-dialog': 'deployments', 'download-dialog': 'download',
-    'credentials-dialog': 'credentials', 'share-dialog': 'share' }[id];
+    'credentials-dialog': 'credentials', 'share-dialog': 'share', 'live-dialog': 'live' }[id];
   if (feature && siteFeatures[feature] === false) return;
   pauseAutomaticLaunch();
   const dialog = $(id);
   if (!dialog.open) dialog.showModal();
 }
+let groupedToolbar;
 function setDrawer(open) {
   open = open && siteFeatures.settings !== false;
-  if (open) { pauseAutomaticLaunch(); void refreshDynamicCatalog(); }
+  if (open) { groupedToolbar?.close(); pauseAutomaticLaunch(); void refreshDynamicCatalog(); }
   $('settings').hidden = !open;
   $('settings-toggle').setAttribute('aria-expanded', String(open));
   updateDrawerLabels();
 }
 function updateDrawerLabels() {
-  const key = $('settings').hidden ? 'action.expand' : 'action.collapse';
+  const key = groupedToolbar ? 'label.quickSettings' : $('settings').hidden ? 'action.expand' : 'action.collapse';
   for (const attribute of ['title', 'aria-label']) {
     $('settings-toggle').setAttribute(`data-i18n-${attribute}`, key);
     $('settings-toggle').setAttribute(attribute, t(key));
@@ -346,6 +348,7 @@ function setFocusMode(hidden, { focus = false, edge = 'top' } = {}) {
   const previousTop = frame ? frame.getBoundingClientRect().top + window.scrollY : 0;
   const previousScroll = window.scrollY;
   hideToolbar = siteFeatures.focusMode !== false && Boolean(hidden);
+  if (hideToolbar) groupedToolbar?.close();
   document.body.classList.toggle('embedded', hideToolbar);
   for (const id of ['focus-header-button', 'focus-footer-button']) $(id).setAttribute('aria-expanded', String(!hideToolbar));
   for (const id of ['focus-restore-top', 'focus-restore-bottom']) {
@@ -412,6 +415,7 @@ function updateRuntimeLocation() {
   // A landing-page opt-out is consumed by the user's manual launch/upload.
   // Reloading the now-running live site should resume it automatically.
   url.searchParams.delete('start');
+  if (url.searchParams.get('from') === 'live') url.searchParams.delete('from');
   history.replaceState(null, '', url.href);
 }
 function updateNavigation() {
@@ -2456,6 +2460,7 @@ async function resumeCompanionHere() {
 function setupInterface() {
   initializeTheme();
   observeIcons();
+  groupedToolbar = mountGroupedToolbar({ features: siteFeatures, setDrawer, pauseAutomaticLaunch });
   syncThemeToggle();
   document.addEventListener('joomengine:themechange', syncThemeToggle);
   $('theme-toggle').addEventListener('click', () => setTheme(getThemeState().resolved === 'dark' ? 'light' : 'dark'));
@@ -2643,6 +2648,11 @@ async function initialize() {
     // checks distinct from the later asynchronous catalog/runtime readiness.
     document.documentElement.dataset.playgroundEnvironment = 'ready';
     if (environment.diagnostic) activity(environment.diagnostic);
+    if (siteFeatures.live !== false && siteFeatures.header !== false) {
+      // A missing optional Live asset must never hold up a Joomla launch.
+      void import('./live/presenter.mjs').then(({ mountPresenter }) =>
+        mountPresenter({ baseURL: deploymentURL, openDialog })).catch(() => { $('live-button').hidden = true; });
+    }
     if (await buildUpdates.check({ force: true })) return;
     $('admin-password').value = password();
     const [manifest, recipes] = await Promise.all([
@@ -2661,7 +2671,10 @@ async function initialize() {
     fillOptions(fields.phpVersion, catalog.php);
     fillOptions(fields.deployId, deployCatalog.deploys);
     const hasOptions = Boolean(parsed.document) || entryURL.hash.startsWith('#deploy=') || ['deploy', 'joomla', 'jcb', 'php', 'language', 'login', 'fresh', 'key', 'persist', 'path', 'initialPath', 'extensions', 'extension', 'commands', 'startupCommands', 'name', 'phpSettings', 'languageTags', 'menus', 'template'].some((name) => params.has(name));
-    const activeView = readActiveRuntimeView({ storage: preferences, baseURL: deploymentURL });
+    // A viewer leaving Live asked for the landing page, even if another tab owns a runtime.
+    // A fixed deployment filters non-launch parameters out of entryURL.
+    const returningFromLive = params.get('start') === '0' && new URL(location.href).searchParams.get('from') === 'live';
+    const activeView = returningFromLive ? null : readActiveRuntimeView({ storage: preferences, baseURL: deploymentURL });
     const sharedView = requestedView || (!parsed.config.fresh && activeView
       && (!hasOptions || parsed.config.storageKey === activeView.storageKey) ? {
         ...activeView, path: parsed.config.initialPath || activeView.path,

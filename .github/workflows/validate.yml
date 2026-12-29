@@ -89,11 +89,21 @@ jobs:
           restore-keys: archives-${{ runner.os }}-
       - name: Install locked JavaScript dependencies
         run: npm ci --ignore-scripts
+      - name: Restore the last published PHP release identity
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/php-int64/published.json
+          key: published-php-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: published-php-v1-
       - name: Resolve and verify the selected PHP int64 input
         id: runtime
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF" = refs/heads/main && -f .cache/php-int64/published.json ]]; then
+            export PLAYGROUND_PUBLISHED_PHP=.cache/php-int64/published.json
+          fi
           npm run prepare:php
           node scripts/ci-plan.mjs --native
       - name: Restore source-matched native extensions
@@ -136,6 +146,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           MARIADB_DRIVER_DIR: .cache/native
+          PLAYGROUND_LIVE_ENABLED: ${{ vars.PLAYGROUND_LIVE_ENABLED }}
+          PLAYGROUND_LIVE_ENDPOINT: ${{ vars.PLAYGROUND_LIVE_ENDPOINT }}
+          PLAYGROUND_LIVE_ICE_SERVERS: ${{ vars.PLAYGROUND_LIVE_ICE_SERVERS }}
         run: node scripts/build-public-artifact.mjs build
       - name: Cache verified download archives
         if: steps.archives.outputs.cache-hit != 'true'
@@ -203,12 +216,18 @@ jobs:
         env:
           PLAYGROUND_BROWSER: ${{ matrix.browser }}
         run: node scripts/verify-ci-browser.mjs
+      - name: Install locked local Worker runtime for presentation checks
+        run: npm ci --ignore-scripts --prefix services/network-worker
+      - name: Validate live presentation controls and media
+        env:
+          PLAYGROUND_BROWSERS: ${{ matrix.browser }}
+        run: node --test test/live.browser.mjs
       - name: Validate Code, Mail, isolated AI, layout and language interactions
         env:
           PLAYGROUND_BROWSERS: ${{ matrix.browser }}
         run: |
           result=0
-          for suite in test/code-workbench.browser.mjs test/code-ai-browser.mjs test/code-host-lifecycle.browser.mjs test/language-selector.browser.mjs test/extension-inputs.browser.mjs test/dynamic-selection.browser.mjs test/deployment-images.browser.mjs test/deployment-editor.browser.mjs test/backup-panel.browser.mjs test/runtime-views.browser.mjs test/structured-inputs.browser.mjs test/credentials-login.browser.mjs test/network-transport.browser.mjs test/mail-ui.browser.mjs; do
+          for suite in test/code-workbench.browser.mjs test/code-ai-browser.mjs test/code-host-lifecycle.browser.mjs test/language-selector.browser.mjs test/extension-inputs.browser.mjs test/dynamic-selection.browser.mjs test/deployment-images.browser.mjs test/deployment-editor.browser.mjs test/grouped-toolbar.browser.mjs test/backup-panel.browser.mjs test/runtime-views.browser.mjs test/structured-inputs.browser.mjs test/credentials-login.browser.mjs test/network-transport.browser.mjs test/mail-ui.browser.mjs; do
             node --test "$suite" || result=1
           done
           exit "$result"
@@ -338,6 +357,11 @@ jobs:
         working-directory: services/network-worker
       - run: npm run check
         working-directory: services/network-worker
+
+      - name: Verify Live Worker in workerd
+        run: node --test services/live-worker/*.test.mjs
+      - name: Check the Live deployment without Cloudflare credentials
+        run: bash services/live-worker/deploy.sh --dry-run
 
   php-network:
     name: PHP networking (${{ matrix.browser }})

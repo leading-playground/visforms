@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { downloadVerified, extractTarGzip, hashFile, verifyBridgeBundle } from './assets.mjs';
 import { stageDeployCatalog } from './deploys.mjs';
 import { stageVersionCatalog } from './version-catalog.mjs';
+import { pinnedJcbPackages } from '../src/jcb-selection.mjs';
 import { phpRuntimeAssetPath } from './build-identity.mjs';
 import { stageCurl } from './curl.mjs';
 import { stageSodium } from './sodium.mjs';
@@ -17,6 +18,7 @@ import { stagePhpDebugHttp, applyPhpDebugWorkerOverlay } from './phpdbg.mjs';
 import { loadPhpRuntime } from './php-runtime.mjs';
 import { matchesNativeRuntime } from './native-runtime.mjs';
 import { normalizeNetworkConfig } from '../src/network-config.mjs';
+import { resolveLiveConfiguration } from './live-config.mjs';
 import { build } from 'esbuild';
 import { readSiteProfile, sourceBuildUrl, stageSiteShell, writeSiteManifest } from './site-build.mjs';
 
@@ -31,6 +33,8 @@ const networkConfigurationPath = deploymentEnvironment === 'staging' ? 'config/n
 const network = normalizeNetworkConfig(JSON.parse(await readFile(path.join(root, networkConfigurationPath), 'utf8')));
 const siteDirectory = path.join(root, 'site');
 const profile = await readSiteProfile(siteDirectory);
+const liveConfigurationPath = deploymentEnvironment === 'staging' ? 'config/live.staging.json' : 'config/live.json';
+const live = resolveLiveConfiguration(JSON.parse(await readFile(path.join(root, liveConfigurationPath), 'utf8')), profile);
 const canonicalUrl = await sourceBuildUrl({ root, profile });
 const domain = new URL(canonicalUrl).hostname;
 const cache = path.join(root, '.cache');
@@ -217,18 +221,20 @@ try {
   }
   const deploys = await stageDeployCatalog({ root, staging, assets, cache, canonicalUrl, siteDirectory });
   console.log('Staging current and forward Joomla/JCB packages…');
+  const pinnedJcb = pinnedJcbPackages(JSON.parse(await readFile(path.join(root, 'deploys/jcb.json'), 'utf8')));
   const versionCatalog = await stageVersionCatalog({ assets, cache, pinnedJoomla: versions.joomla,
-    stagedJoomla: joomla, deployPackages: deploys.packages, githubToken: process.env.GITHUB_TOKEN,
+    stagedJoomla: joomla, pinnedJcb, deployPackages: deploys.packages, githubToken: process.env.GITHUB_TOKEN,
     previousCatalogURL: new URL('assets/version-catalog.json', canonicalUrl).href,
     onNightlyWarning: async message => {
       console.warn(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message);
       if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `- ${message}\n`);
     } });
-  for (const name of ['index.html', 'src', 'config', 'service-worker.mjs', 'LICENSE', 'NOTICE']) {
+  for (const name of ['index.html', 'live.html', 'src', 'config', 'service-worker.mjs', 'LICENSE', 'NOTICE']) {
     await cp(path.join(root, name), path.join(staging, name), { recursive: true });
   }
   // Each artifact includes only its chosen public environment configuration.
   await rm(path.join(staging, 'config/network.staging.json'), { force: true });
+  await rm(path.join(staging, 'config/live.staging.json'), { force: true });
   // Publish the selected fallback endpoint with the runtime.
   await writeFile(path.join(staging, 'config/network.json'), `${JSON.stringify(network, null, 2)}\n`);
   await writeFile(path.join(staging, '.nojekyll'), '');
@@ -241,7 +247,7 @@ try {
     ...(versions.retiredJcb?.length ? { retiredJcb: versions.retiredJcb } : {}),
     ...(versions.retiredJoomla?.length ? { retiredJoomla: versions.retiredJoomla } : {}),
     deployment: { canonicalUrl, domain, environment: deploymentEnvironment },
-    browserCompatibility, network,
+    browserCompatibility, network, live,
     runtime: versions.runtime, upstream: versions.upstream, nativeDriver: versions.nativeDriver, packages, php, joomla, deploys, versionCatalog,
     bridge: {
       protocolVersion: versions.bridge.protocolVersion,
@@ -254,7 +260,7 @@ try {
     },
     defaults: versions.defaults,
   };
-  await stageSiteShell({ directory: staging, siteDirectory, profile, manifest });
+  await stageSiteShell({ directory: staging, siteDirectory, profile, manifest, sourceRepository: process.env.GITHUB_REPOSITORY });
   await writeSiteManifest(staging, manifest);
   await chmod(staging, 0o755);
   await rm(destination, { recursive: true, force: true });
