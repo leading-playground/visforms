@@ -23,7 +23,7 @@ class Stream {
 }
 
 // Exercise the browser boundary, including events fired between asynchronous SDP operations.
-function browser(t) {
+function browser(t, userAgent = '') {
   const peers = [], sockets = [], states = [], displays = [], microphones = [];
   const screen = new Track('video'), page = new EventTarget();
   const devices = {
@@ -80,7 +80,7 @@ function browser(t) {
     close() { this.state('closed'); }
   }
   for (const [key, value] of Object.entries({
-    navigator: { mediaDevices: devices }, WebSocket: Socket, RTCPeerConnection: Peer, MediaStream: Stream,
+    navigator: { userAgent, mediaDevices: devices }, WebSocket: Socket, RTCPeerConnection: Peer, MediaStream: Stream,
     addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page),
   })) {
     const old = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -248,6 +248,51 @@ test('a browser returning a full monitor releases the display before contacting 
   await assert.rejects(startPresentation(options), { code: 'capture' });
   assert.equal(screen.readyState, 'ended');
   assert.deepEqual(sockets, []);
+});
+
+test('Firefox accepts the selected tab without identity or surface metadata', async t => {
+  for (const surface of ['browser', undefined]) await t.test(surface ?? 'unreported', async t => {
+    const { options, displays, screen, sockets, peers } = browser(t, 'Mozilla/5.0 Gecko/20100101 Firefox/162.0');
+    screen.getSettings = () => surface ? { displaySurface: surface } : { width: 1280, height: 720 };
+    const opening = startPresentation(options);
+    assert.equal(displays.length, 1, 'open the native picker during user activation');
+    assert.equal(displays[0].video.displaySurface, 'browser');
+    assert.equal(displays[0].audio, false);
+    await flush();
+    sockets[0].ready();
+    const host = await opening;
+    sockets[0].message({ type: 'joined', id: 'first' });
+    assert.equal(peers[0].slots[0].sender.track, screen);
+    host.stop();
+    assert.equal(screen.readyState, 'ended');
+  });
+});
+
+test('Firefox drops reported non-tab sources and multiple video tracks before connecting', async t => {
+  for (const surface of ['window', 'application', 'monitor', 'screen', 'multiple']) await t.test(surface, async t => {
+    const { options, screen, sockets, devices } = browser(t, 'Firefox/162.0');
+    const tracks = [screen, new Track('audio')];
+    if (surface === 'multiple') tracks.push(new Track('video'));
+    else screen.getSettings = () => ({ displaySurface: surface });
+    devices.getDisplayMedia = async () => new Stream(...tracks);
+    await assert.rejects(startPresentation(options), { code: 'firefoxTab' });
+    assert.ok(tracks.every(track => track.readyState === 'ended'));
+    assert.deepEqual(sockets, []);
+  });
+});
+
+test('Chromium retains its original request and window handling', async t => {
+  const { options, screen, displays, sockets } = browser(t, 'Mozilla/5.0 Chrome/161.0.0.0 Safari/537.36');
+  screen.getSettings = () => ({ displaySurface: 'window' });
+  const opening = startPresentation(options);
+  assert.deepEqual(displays, [{
+    video: { displaySurface: 'browser', frameRate: { ideal: 24, max: 30 } },
+    audio: false, preferCurrentTab: true, selfBrowserSurface: 'include',
+    monitorTypeSurfaces: 'exclude', systemAudio: 'exclude', surfaceSwitching: 'exclude',
+  }]);
+  await flush();
+  sockets[0].ready();
+  (await opening).stop();
 });
 
 test('a presenter cannot start without a valid Worker-issued invitation', async t => {

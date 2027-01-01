@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { chromium, firefox } from 'playwright';
 import { createLiveWorker } from '../services/live-worker/local.mjs';
+import english from '../src/locales/en.mjs';
 import { createStaticServer } from './server.mjs';
 
 // Local STUN Binding response so CI can use real WebRTC on isolated loopback.
@@ -31,7 +33,7 @@ async function bindingFixture(t) {
   return 'stun:127.0.0.1:' + socket.address().port;
 }
 
-async function fixture(t, name) {
+async function fixture(t, name, { nativeTab = false } = {}) {
   const mf = createLiveWorker();
   t.after(() => mf.dispose());
   const endpoint = (await mf.ready).origin;
@@ -51,7 +53,9 @@ async function fixture(t, name) {
     `,
   } });
   t.after(() => server.close());
-  const browser = await { chromium, firefox }[name].launch({
+  const browser = nativeTab ? await chromium.launch({
+    channel: 'chromium', args: ['--auto-accept-this-tab-capture'],
+  }) : await { chromium, firefox }[name].launch({
     executablePath: process.env[`PLAYGROUND_${name.toUpperCase()}_EXECUTABLE`] || undefined,
     ...(name === 'chromium' ? { args: ['--allow-loopback-in-peer-connection',
       '--force-webrtc-ip-handling-policy=default_public_interface_only'] }
@@ -118,6 +122,10 @@ async function installDevices(host) {
       if (options.audio !== false) throw new Error('Unexpected display audio');
       const stream = videoStream(640, 360);
       window.displayTrack = stream.getVideoTracks()[0];
+      if (window.selectedSurface) {
+        const displaySurface = window.selectedSurface;
+        window.displayTrack.getSettings = () => ({ displaySurface });
+      }
       return stream;
     } });
     window.requests = 0;
@@ -217,6 +225,49 @@ async function dragToUpperLeft(page, selector) {
 }
 
 for (const name of (process.env.PLAYGROUND_BROWSERS || 'chromium,firefox').split(',')) {
+  // Only the full Chromium build can auto-confirm a real tab in an isolated profile.
+  if (name === 'chromium' && existsSync(chromium.executablePath())) {
+    test('chromium: native current-tab confirmation still starts a presentation', { timeout: 60_000 }, async t => {
+      const { open, url, errors } = await fixture(t, name, { nativeTab: true });
+      const host = await open();
+      await host.goto(url);
+      await host.click('#live-button');
+      await host.click('#live-start');
+      await host.waitForSelector('#live-copy');
+      const track = await host.locator('#live-preview').evaluateHandle(video => video.srcObject.getVideoTracks()[0]);
+      assert.equal(await track.evaluate(track => track.getSettings().displaySurface), 'browser');
+      await host.click('#live-stop');
+      assert.equal(await track.evaluate(track => track.readyState), 'ended');
+      assert.deepEqual(errors, []);
+    });
+  }
+
+  if (name === 'firefox') {
+    test('firefox: retry a reported window with one tab and no Capture Handle', { timeout: 60_000 }, async t => {
+      const { open, url, errors } = await fixture(t, name);
+      const host = await open();
+      let sockets = 0;
+      host.on('websocket', () => sockets++);
+      await installDevices(host);
+      await host.goto(url);
+      await host.click('#live-button');
+      await host.evaluate(() => { window.selectedSurface = 'window'; });
+      await host.click('#live-start');
+      await host.getByText(english['live.firefoxTab'], { exact: true }).waitFor();
+      assert.equal(await host.evaluate(() => window.displayTrack.readyState), 'ended');
+      assert.equal(sockets, 0);
+      assert.ok(await host.isHidden('#live-copy'));
+      await host.evaluate(() => { window.selectedSurface = 'browser'; });
+      await host.click('#live-start');
+      await host.waitForSelector('#live-copy');
+      assert.equal(sockets, 1);
+      assert.ok(await host.isHidden('#live-feedback'));
+      await host.click('#live-stop');
+      assert.equal(await host.evaluate(() => window.displayTrack.readyState), 'ended');
+      assert.deepEqual(errors, []);
+    });
+  }
+
   test(`${name}: watch-only presentations handle disabled forks, expired links and rejected screen capture`, { timeout: 60_000 }, async t => {
     const { open, config, url, errors } = await fixture(t, name);
     const page = await open();
@@ -243,6 +294,7 @@ for (const name of (process.env.PLAYGROUND_BROWSERS || 'chromium,firefox').split
     });
     await page.reload();
     await page.click('#live-button');
+    assert.equal(await page.textContent('#live-intro'), english[name === 'firefox' ? 'live.firefoxIntro' : 'live.intro']);
     await page.click('#live-start');
     await page.getByText('Screen sharing was cancelled or blocked.').waitFor();
     assert.ok(await page.isHidden('#live-controls'));

@@ -5,6 +5,8 @@ const randomHex = bytes => Array.from(crypto.getRandomValues(new Uint8Array(byte
 const failure = code => Object.assign(new Error(`Live presentation: ${code}`), { code });
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
 
+export const isFirefox = () => /\bFirefox\//.test(globalThis.navigator?.userAgent ?? '');
+
 function signalingURL(endpoint, room) {
   const url = new URL(`/v1/rooms/${room}`, endpoint);
   if (url.protocol === 'https:') url.protocol = 'wss:';
@@ -170,8 +172,16 @@ function openSession(presenting, { config, room, token, onState = () => {}, sign
       if (closed) return stopTracks(display);
       stream = display;
       for (const track of stream.getAudioTracks()) track.stop();
-      [screen] = stream.getVideoTracks();
-      if (!screen || screen.readyState === 'ended' || screen.getSettings?.().displaySurface === 'monitor') return finish('capture');
+      const videos = stream.getVideoTracks();
+      [screen] = videos;
+      if (!screen || screen.readyState === 'ended') return finish('capture');
+      const surface = screen.getSettings?.()?.displaySurface;
+      // Firefox can omit displaySurface even for a real tab. Trust the user's
+      // selection in that case and reject only identifiable non-tab sources.
+      if (isFirefox() && (videos.length !== 1 || ['window', 'application', 'monitor', 'screen'].includes(surface))) {
+        return finish('firefoxTab');
+      }
+      if (surface === 'monitor') return finish('capture');
       if ('contentHint' in screen) screen.contentHint = 'detail';
       screen.onended = stop;
       connect();
